@@ -34,6 +34,11 @@ project {
 object BuildAndDeploy : BuildType({
     name = "Build and deploy"
 
+    artifactRules = """
+        +:target/*.jar => jars
+        -:target/original-*.jar => jars
+    """.trimIndent()
+
     vcs {
         root(DslContext.settingsRoot)
     }
