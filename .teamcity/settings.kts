@@ -38,6 +38,7 @@ object BuildAndDeploy : BuildType({
         +:target/*.jar => jars
         -:target/original-*.jar => jars
     """.trimIndent()
+    publishArtifacts = PublishMode.SUCCESSFUL
 
     vcs {
         root(DslContext.settingsRoot)
