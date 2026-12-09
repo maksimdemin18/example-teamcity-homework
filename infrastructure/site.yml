@@ -1,0 +1,91 @@
+---
+- name: Install Nexus for the TeamCity homework
+  hosts: nexus
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Check the target operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+          - ansible_facts['architecture'] == 'x86_64'
+        fail_msg: This playbook expects Ubuntu 24.04 on x86_64.
+
+    - name: Read installed package facts
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Check that Docker CE was not installed on the Nexus VM
+      ansible.builtin.assert:
+        that:
+          - "'docker-ce' not in ansible_facts['packages']"
+          - "'containerd.io' not in ansible_facts['packages']"
+        fail_msg: >-
+          Docker CE is already installed. This Nexus playbook installs Ubuntu's
+          docker.io package. Review the installation before continuing.
+
+  tasks:
+    - name: Install Docker and the Python requests library
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - python3-requests
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Start Docker and enable it at boot
+      ansible.builtin.systemd_service:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Create the persistent Nexus volume
+      community.docker.docker_volume:
+        name: "{{ nexus_volume_name }}"
+        state: present
+        recreate: never
+
+    - name: Start Nexus
+      community.docker.docker_container:
+        name: "{{ nexus_container_name }}"
+        image: "{{ nexus_image }}"
+        pull: missing
+        state: started
+        restart_policy: unless-stopped
+        stop_timeout: 120
+        timeout: 600
+        published_ports:
+          - "{{ nexus_bind_address }}:{{ nexus_host_port }}:8081"
+        volumes:
+          - "{{ nexus_volume_name }}:/nexus-data"
+        env:
+          INSTALL4J_ADD_VM_PARAMS: >-
+            -Xms{{ nexus_java_heap }}
+            -Xmx{{ nexus_java_heap }}
+            -XX:MaxDirectMemorySize={{ nexus_java_direct_memory }}
+            -Djava.util.prefs.userRoot=/nexus-data/javaprefs
+        log_driver: local
+        log_options:
+          max-size: "10m"
+          max-file: "3"
+
+    - name: Wait for the Nexus TCP port
+      ansible.builtin.wait_for:
+        host: "{{ '127.0.0.1' if nexus_bind_address == '0.0.0.0' else nexus_bind_address }}"
+        port: "{{ nexus_host_port }}"
+        state: started
+        timeout: 600
+
+    - name: Wait for the Nexus web interface
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ nexus_host_port }}/"
+        status_code: 200
+        timeout: 10
+        use_proxy: false
+      register: nexus_http
+      until: nexus_http.status | default(0) == 200
+      retries: 60
+      delay: 10

@@ -1,0 +1,10 @@
+---
+nexus_image: sonatype/nexus3:3.90.8
+nexus_container_name: nexus
+nexus_volume_name: nexus-data
+nexus_bind_address: "0.0.0.0"
+nexus_host_port: 8081
+# Reduced lab profile for the already created 4 GiB VM.
+# Below Sonatype's official memory minimum; runtime success must be checked.
+nexus_java_heap: 1024m
+nexus_java_direct_memory: 1024m

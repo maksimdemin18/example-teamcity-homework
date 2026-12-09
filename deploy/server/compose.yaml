@@ -1,0 +1,25 @@
+name: teamcity-server-lab
+
+services:
+  teamcity-server:
+    image: jetbrains/teamcity-server:2026.3
+    container_name: teamcity-server
+    restart: unless-stopped
+    environment:
+      TEAMCITY_SERVER_MEM_OPTS: >-
+        -Xms512m -Xmx1536m -XX:ReservedCodeCacheSize=640m
+    ports:
+      - "8111:8111"
+    volumes:
+      - teamcity-data:/data/teamcity_server/datadir
+      - teamcity-logs:/opt/teamcity/logs
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    stop_grace_period: 60s
+
+volumes:
+  teamcity-data:
+  teamcity-logs:
